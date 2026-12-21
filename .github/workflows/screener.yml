@@ -39,6 +39,7 @@ jobs:
           MODE="${{ github.event.inputs.mode }}"
           if [ "${{ github.event.schedule }}" = "45 5 * * 1-5" ]; then MODE=intraday; fi
           if [ "${{ github.event_name }}" = "push" ] && grep -qi intraday run-now.txt; then MODE=intraday; fi
+          if [ "${{ github.event_name }}" = "push" ] && grep -qi diag run-now.txt; then python screener.py --diag; exit 0; fi
           if [ "$MODE" = "intraday" ]; then python screener.py --intraday; else python screener.py; fi
       - name: Save results to repo
         run: |

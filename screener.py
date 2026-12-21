@@ -164,7 +164,21 @@ def main() -> int:
     ap.add_argument("--vol-mult", type=float, default=2.0)
     ap.add_argument("--out", default=str(Path(__file__).parent / "output"))
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--diag", action="store_true", help="데이터 소스 접속 점검만 하고 종료")
     a = ap.parse_args()
+
+    if a.diag:
+        for url in ("https://finance.naver.com/sise/sise_market_sum.naver?sosok=0&page=1",
+                    "https://fchart.stock.naver.com/sise.nhn?symbol=005930&timeframe=day&count=3&requestType=0",
+                    "https://m.stock.naver.com/api/stocks/marketValue/KOSPI?page=1&pageSize=5",
+                    "https://api.stock.naver.com/chart/domestic/item/005930/day?startDateTime=202612010000&endDateTime=202612222359"):
+            try:
+                r = requests.get(url, headers=UA, timeout=15)
+                body = r.content[:400].decode(r.encoding or "utf-8", "ignore").replace("\n", " ")
+                print(f"[diag] {r.status_code} {len(r.content)}B {url}\n        {body}")
+            except Exception as e:
+                print(f"[diag] ERR {url} {e!r}")
+        return 0
 
     today = dt.date.today()
     t0 = time.time()
@@ -184,6 +198,9 @@ def main() -> int:
             uni = universe_naver_mcap()
             uni_note = "시총 상위 코스피 200 + 코스닥 100 (네이버, ETF·ETN·우선주 제외)"
     print(f"대상 {len(uni)}종목 · {uni_note}", file=sys.stderr)
+    if not uni:
+        print("[오류] 대상 종목을 하나도 받지 못했습니다. --diag로 접속을 점검하세요.", file=sys.stderr)
+        return 2
 
     start = (today - dt.timedelta(days=200)).strftime("%Y%m%d")
     end = today.strftime("%Y%m%d")
