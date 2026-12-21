@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "45 5 * * 1-5"   # 14:45 KST 평일 · 장중 잠정 (현재가 = 종가 가정)
     - cron: "35 6 * * 1-5"   # 15:35 KST 평일 · 마감 확정
+  push:
+    branches: [main]
+    paths: ["run-now.txt"]   # 이 파일을 바꿔 올리면 바로 한 번 실행 (내용이 intraday면 잠정 모드)
   workflow_dispatch:
     inputs:
       mode:
@@ -35,6 +38,7 @@ jobs:
         run: |
           MODE="${{ github.event.inputs.mode }}"
           if [ "${{ github.event.schedule }}" = "45 5 * * 1-5" ]; then MODE=intraday; fi
+          if [ "${{ github.event_name }}" = "push" ] && grep -qi intraday run-now.txt; then MODE=intraday; fi
           if [ "$MODE" = "intraday" ]; then python screener.py --intraday; else python screener.py; fi
       - name: Save results to repo
         run: |

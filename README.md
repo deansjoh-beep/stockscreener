@@ -49,4 +49,4 @@ python3 screener.py --intraday
 - 평일 15:35 KST: 마감 확정
 - GitHub 예약 실행은 몇 분에서 십여 분 늦게 시작할 수 있습니다.
 - 결과는 저장소의 `output/` 폴더에 커밋됩니다.
-- 수동 실행: Actions 탭 → buy-signal-screener → Run workflow (mode: close 또는 intraday)
+- 수동 실행: Actions 탭 → buy-signal-screener → Run workflow (mode: close 또는 intraday), 또는 `run-now.txt` 내용을 바꿔 올리기 (내용에 intraday가 있으면 잠정 모드)
