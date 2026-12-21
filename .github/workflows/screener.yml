@@ -1,0 +1,45 @@
+name: buy-signal-screener
+
+on:
+  schedule:
+    - cron: "45 5 * * 1-5"   # 14:45 KST 평일 · 장중 잠정 (현재가 = 종가 가정)
+    - cron: "35 6 * * 1-5"   # 15:35 KST 평일 · 마감 확정
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "close(확정) 또는 intraday(잠정)"
+        default: close
+        type: choice
+        options: [close, intraday]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screener
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run screener
+        env:
+          TZ: Asia/Seoul
+        run: |
+          MODE="${{ github.event.inputs.mode }}"
+          if [ "${{ github.event.schedule }}" = "45 5 * * 1-5" ]; then MODE=intraday; fi
+          if [ "$MODE" = "intraday" ]; then python screener.py --intraday; else python screener.py; fi
+      - name: Save results to repo
+        run: |
+          git config user.name "screener-bot"
+          git config user.email "screener-bot@users.noreply.github.com"
+          git add output
+          git diff --cached --quiet || git commit -m "결과 $(TZ=Asia/Seoul date +%F_%H%M)"
+          git pull --rebase && git push
