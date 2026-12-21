@@ -130,17 +130,22 @@ def universe_pykrx(date: str, kosdaq_n: int = 100) -> list[tuple[str, str, str]]
 
 
 def universe_naver_mcap(kospi_n: int = 200, kosdaq_n: int = 100) -> list[tuple[str, str, str]]:
-    """네이버 시가총액 순위에서 ETF·ETN·우선주를 빼고 코스피 상위 N, 코스닥 상위 N."""
+    """네이버 증권 시가총액 순위에서 일반 주식만(ETF·ETN·리츠 등 제외, 우선주 제외) 상위 N."""
     out = []
-    for sosok, mkt, n in ((0, "KOSPI", kospi_n), (1, "KOSDAQ", kosdaq_n)):
+    for mkt, n in (("KOSPI", kospi_n), ("KOSDAQ", kosdaq_n)):
         got, page = [], 1
-        while len(got) < n and page <= 20:
-            url = f"https://finance.naver.com/sise/sise_market_sum.naver?sosok={sosok}&page={page}"
-            html = requests.get(url, headers=UA, timeout=15).content.decode("euc-kr", "ignore")
-            for code, name in re.findall(r'/item/main\.naver\?code=(\d{6})" class="tltle">([^<]+)<', html):
-                if any(w in name for w in ETF_WORDS) or code[-1] != "0":
+        while len(got) < n and page <= 15:
+            url = f"https://m.stock.naver.com/api/stocks/marketValue/{mkt}?page={page}&pageSize=100"
+            stocks = requests.get(url, headers=UA, timeout=15).json().get("stocks", [])
+            if not stocks:
+                break
+            for st in stocks:
+                code, name = st.get("itemCode", ""), st.get("stockName", "")
+                if st.get("stockEndType") != "stock" or len(code) != 6 or code[-1] != "0":
                     continue
-                got.append((code, name.strip(), mkt))
+                if any(w in name for w in ETF_WORDS):
+                    continue
+                got.append((code, name, mkt))
             page += 1
             time.sleep(0.2)
         out += got[:n]
