@@ -7,7 +7,7 @@
   2) 골든크로스  : 5일 이동평균이 20일 이동평균을 상향 돌파
                    (전일 5MA <= 20MA, 당일 5MA > 20MA)
   시그널 = 최근 5거래일 안에 1)과 2)가 각각 한 번 이상 (같은 날이 아니어도 됨)
-           + 두 조건 중 늦게 나온 날 거래량이 직전 20일 평균의 2배 이상
+           + 두 조건이 처음 다 갖춰진 날 거래량이 직전 20일 평균의 2배 이상
   같은 날 둘 다 나온 경우는 따로 표시, 3거래일 창으로 센 수도 함께 보고
 
 사용법은 README.md 참고.
@@ -42,7 +42,7 @@ def compute_signals(df: pd.DataFrame, nh_window: int = 60, fast: int = 5,
       gc_W   : 최근 W거래일 안에 5/20 골든크로스가 한 번 이상
       nh_W   : 최근 W거래일 안에 60일 신고가(고가 기준)가 한 번 이상
       both_W : 둘 다
-      sig_W  : both_W 이고, 두 조건 중 늦게 나온 날 거래량 >= 직전 20일 평균 x vol_mult
+      sig_W  : both_W 이고, 두 조건이 처음 다 갖춰진 날 거래량 >= 직전 20일 평균 x vol_mult
       same_W : 창 안에 두 조건이 같은 날 함께 나온 날이 있음
     """
     need = max(nh_window, slow) + max(windows) + 22
@@ -71,18 +71,20 @@ def compute_signals(df: pd.DataFrame, nh_window: int = 60, fast: int = 5,
         gc_days, nh_days = t.index[t["gc"]], t.index[t["nh_high"]]
         nhc_days = t.index[t["nh_close"]]
         both = len(gc_days) > 0 and len(nh_days) > 0
-        later = max(gc_days[-1], nh_days[-1]) if both else None
-        volx_later = float(d.loc[later, "volx"]) if both else None
+        # 두 조건이 창 안에서 처음 다 갖춰진 날 = 첫 골든크로스와 첫 신고가 중 늦은 날
+        first = max(gc_days[0], nh_days[0]) if both else None
+        volx_first = float(d.loc[first, "volx"]) if both else None
         both_c = len(gc_days) > 0 and len(nhc_days) > 0
-        later_c = max(gc_days[-1], nhc_days[-1]) if both_c else None
+        first_c = max(gc_days[0], nhc_days[0]) if both_c else None
         out.update({
             f"gc_{w}": len(gc_days) > 0,
             f"nh_{w}": len(nh_days) > 0,
             f"both_{w}": both,
-            f"sig_{w}": both and volx_later >= vol_mult,
+            f"sig_{w}": both and volx_first >= vol_mult,
             f"same_{w}": bool((t["gc"] & t["nh_high"]).any()),
-            f"sigc_{w}": both_c and float(d.loc[later_c, "volx"]) >= vol_mult,
-            f"later_volx_{w}": round(volx_later, 2) if both else None,
+            f"sigc_{w}": both_c and float(d.loc[first_c, "volx"]) >= vol_mult,
+            f"first_day_{w}": first.strftime("%m-%d") if both else "",
+            f"first_volx_{w}": round(volx_first, 2) if both else None,
         })
     w0 = windows[0]
     t = d.iloc[-w0:]
@@ -229,7 +231,7 @@ def main() -> int:
     errs = res[res.get("error").notna()] if "error" in res else res.iloc[0:0]
     ok = res[res.get("error").isna()] if "error" in res else res
 
-    cols = ["name", "code", "market", "close", "chg_pct", "vol_x20", "later_volx_5",
+    cols = ["name", "code", "market", "close", "chg_pct", "vol_x20", "first_day_5", "first_volx_5",
             "pos_vs_60d_high_pct", "gc_dates", "nh_dates", "same_5"]
     base = ok["date"].mode().iat[0] if len(ok) else "-"
     mode = "장중(현재가=종가 가정, 미확정)" if a.intraday else "종가 확정"
@@ -245,13 +247,13 @@ def main() -> int:
                 f" (그중 같은 날 둘 다 {int((ok[f'sig_{w}'] & ok[f'same_{w}']).sum())})"
                 f" · 종가 기준 신고가로 세면 {int(ok[f'sigc_{w}'].sum())}")
 
-    sig = ok[ok["sig_5"]].sort_values("later_volx_5", ascending=False)
+    sig = ok[ok["sig_5"]].sort_values("first_volx_5", ascending=False)
     body = sig[cols].to_markdown(index=False) if len(sig) else "없음"
     md = [f"# 매수 시그널 스크린 · 기준일 {base} · {mode}",
           f"대상: {uni_note} · 계산 {len(ok)}종목 · 실패 {len(errs)}종목 · {time.time()-t0:.0f}초",
           "", f"## 시그널 (최근 5거래일 안에 60일 신고가[고가] + 5/20 골든크로스, "
-          f"늦게 나온 날 거래량 {a.vol_mult:g}배 이상)", body,
-          "", "same_5 = 같은 날 둘 다 나옴, later_volx_5 = 늦게 나온 날의 거래량 배수",
+          f"처음 갖춰진 날 거래량 {a.vol_mult:g}배 이상)", body,
+          "", "same_5 = 같은 날 둘 다 나옴, first_day_5·first_volx_5 = 두 조건이 처음 다 갖춰진 날과 그날 거래량 배수",
           "", "## 단계별 종목 수", funnel(5), funnel(3)]
     text = "\n".join(md)
     (out / f"signals_{stamp}.md").write_text(text, encoding="utf-8")
