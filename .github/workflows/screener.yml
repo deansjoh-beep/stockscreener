@@ -2,8 +2,7 @@ name: buy-signal-screener
 
 on:
   schedule:
-    - cron: "30 1 * * 1-5"   # 10:30 KST 평일 시작 → 14:50 잠정, 16:00 확정까지 대기
-    - cron: "0 3 * * 1-5"    # 12:00 KST 예비 (앞 실행이 끝났으면 바로 종료)
+    - cron: "17 */2 * * *"   # 2시간마다. GitHub 예약이 몇 시간씩 늦어서 자주 걸어 두고, daily.sh가 알아서 기다리거나 끝냄
   push:
     branches: [main]
     paths: ["run-now.txt"]   # 이 파일을 바꿔 올리면 바로 한 번 실행 (intraday면 잠정, diag면 점검)
@@ -13,14 +12,15 @@ on:
         description: "close(확정) 또는 intraday(잠정)"
         default: close
         type: choice
-        options: [close, intraday]
+        options: [close, intraday, daily]
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   daily:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'daily')
     concurrency:
       group: screener-daily
       cancel-in-progress: false
@@ -36,9 +36,12 @@ jobs:
           git config user.name "screener-bot"
           git config user.email "screener-bot@users.noreply.github.com"
           bash daily.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_PRIVATE: ${{ github.event.repository.private }}
 
   manual:
-    if: github.event_name != 'schedule'
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'daily')
     concurrency:
       group: screener-manual
       cancel-in-progress: false
