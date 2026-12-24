@@ -2,7 +2,7 @@
 """
 코스피·코스닥 강한 매수 시그널 스크리너 (일봉)
 
-조건 (세진, 2026-12-21)
+조건 (2026-12-21 확정)
   1) 60일 신고가 : 당일 고가 > 직전 60거래일 최고가 (종가 기준도 함께 계산)
   2) 골든크로스  : 5일 이동평균이 20일 이동평균을 상향 돌파
                    (전일 5MA <= 20MA, 당일 5MA > 20MA)
@@ -172,6 +172,8 @@ def main() -> int:
     ap.add_argument("--out", default=str(Path(__file__).parent / "output"))
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--diag", action="store_true", help="데이터 소스 접속 점검만 하고 종료")
+    ap.add_argument("--require-today", action="store_true",
+                    help="기준일이 오늘(한국 날짜)이 아니면 휴장일로 보고 파일을 쓰지 않음")
     a = ap.parse_args()
 
     if a.diag:
@@ -235,6 +237,11 @@ def main() -> int:
             "pos_vs_60d_high_pct", "gc_dates", "nh_dates", "same_5"]
     base = ok["date"].mode().iat[0] if len(ok) else "-"
     mode = "장중(현재가=종가 가정, 미확정)" if a.intraday else "종가 확정"
+
+    today_s = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime("%Y-%m-%d")
+    if a.require_today and base != today_s:
+        print(f"[휴장] 최신 일봉이 {base}이고 오늘은 {today_s}라 결과를 쓰지 않습니다.", file=sys.stderr)
+        return 3
 
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     stamp = base.replace("-", "") + ("_intraday" if a.intraday else "")

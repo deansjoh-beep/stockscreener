@@ -2,11 +2,11 @@ name: buy-signal-screener
 
 on:
   schedule:
-    - cron: "45 5 * * 1-5"   # 14:45 KST 평일 · 장중 잠정 (현재가 = 종가 가정)
-    - cron: "35 6 * * 1-5"   # 15:35 KST 평일 · 마감 확정
+    - cron: "30 1 * * 1-5"   # 10:30 KST 평일 시작 → 14:50 잠정, 16:00 확정까지 대기
+    - cron: "0 3 * * 1-5"    # 12:00 KST 예비 (앞 실행이 끝났으면 바로 종료)
   push:
     branches: [main]
-    paths: ["run-now.txt"]   # 이 파일을 바꿔 올리면 바로 한 번 실행 (내용이 intraday면 잠정 모드)
+    paths: ["run-now.txt"]   # 이 파일을 바꿔 올리면 바로 한 번 실행 (intraday면 잠정, diag면 점검)
   workflow_dispatch:
     inputs:
       mode:
@@ -23,7 +23,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  run:
+  daily:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: |
+          git config user.name "screener-bot"
+          git config user.email "screener-bot@users.noreply.github.com"
+          bash daily.sh
+
+  manual:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -37,7 +53,6 @@ jobs:
           TZ: Asia/Seoul
         run: |
           MODE="${{ github.event.inputs.mode }}"
-          if [ "${{ github.event.schedule }}" = "45 5 * * 1-5" ]; then MODE=intraday; fi
           if [ "${{ github.event_name }}" = "push" ] && grep -qi intraday run-now.txt; then MODE=intraday; fi
           if [ "${{ github.event_name }}" = "push" ] && grep -qi diag run-now.txt; then python screener.py --diag; exit 0; fi
           if [ "$MODE" = "intraday" ]; then python screener.py --intraday; else python screener.py; fi

@@ -1,10 +1,10 @@
 # 강한 매수 시그널 스크리너 (코스피·코스닥, 일봉)
 
-## 조건 (세진님 기준, 2026-12-21)
+## 조건 (2026-12-21 확정)
 - **60일 신고가:** 당일 고가 > 직전 60거래일 최고가. 종가 기준(당일 종가 > 직전 60거래일 최고 종가)도 함께 셉니다.
 - **골든크로스:** 5일 이동평균이 20일 이동평균을 상향 돌파 (전일 5MA ≤ 20MA, 당일 5MA > 20MA).
 - **시그널:** 최근 5거래일 안에 두 조건이 각각 한 번 이상 나옴 (같은 날이 아니어도 됨, 신고가는 고가 기준).
-- **거래량 확인:** 두 조건이 창 안에서 처음 다 갖춰진 날의 거래량이 직전 20일 평균의 2배 이상일 때만 인정 (이후 신고가를 다시 써도 그대로 유지, 세진님 결정 2026-12-22).
+- **거래량 확인:** 두 조건이 창 안에서 처음 다 갖춰진 날의 거래량이 직전 20일 평균의 2배 이상일 때만 인정 (이후 신고가를 다시 써도 그대로 유지).
 - 같은 날 둘 다 나온 경우는 `same_5` 열로 표시하고, 3거래일 창으로 센 수와 단계별 종목 수(골든크로스 → 신고가 → 둘 다 → 거래량)도 함께 보여 줍니다.
 
 ## 대상 종목
@@ -45,8 +45,12 @@ python3 screener.py --intraday
 
 ## GitHub Actions 자동 실행
 `.github/workflows/screener.yml`
-- 평일 14:45 KST: 장중 잠정 (`--intraday`)
-- 평일 15:35 KST: 마감 확정
-- GitHub 예약 실행은 몇 분에서 십여 분 늦게 시작할 수 있습니다.
+- 평일 하루 한 번 오전(10:30 KST, 예비 12:00)에 시작해서 기다렸다가 14:50 KST 장중 잠정, 16:00 KST 마감 확정을 돌립니다. GitHub 예약 시작이 몇 시간 늦어도 실행 시각은 지켜집니다 (15:30 이후에 시작하면 잠정은 건너뜀).
+- 휴장일에는 최신 일봉이 오늘 날짜가 아니라서 결과 파일을 만들지 않습니다.
 - 결과는 저장소의 `output/` 폴더에 커밋됩니다.
-- 수동 실행: Actions 탭 → buy-signal-screener → Run workflow (mode: close 또는 intraday), 또는 `run-now.txt` 내용을 바꿔 올리기 (내용에 intraday가 있으면 잠정 모드)
+- 수동 실행: `run-now.txt` 내용을 바꿔 올리기 (내용에 intraday가 있으면 잠정, 없으면 확정), 또는 Actions 탭 → Run workflow.
+
+## 결과 읽기 (공개 주소, 로그인 없이)
+- 잠정: `https://raw.githubusercontent.com/deansjoh-beep/stockscreener/main/output/signals_YYYYMMDD_intraday.md`
+- 확정: `https://raw.githubusercontent.com/deansjoh-beep/stockscreener/main/output/signals_YYYYMMDD.md`
+- 파일이 올라간 뒤 공개 주소에 보이기까지 몇 분 걸릴 수 있습니다.
