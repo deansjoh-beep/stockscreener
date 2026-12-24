@@ -18,13 +18,12 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: screener
-  cancel-in-progress: false
-
 jobs:
   daily:
     if: github.event_name == 'schedule'
+    concurrency:
+      group: screener-daily
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -40,6 +39,9 @@ jobs:
 
   manual:
     if: github.event_name != 'schedule'
+    concurrency:
+      group: screener-manual
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
